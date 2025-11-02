@@ -1,0 +1,1453 @@
+{
+  "name": "Astrology",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1-fM93p0pPfcGW2fIHV8ljiqsnLMuXkGQqXTQqYEuLt8",
+          "mode": "list",
+          "cachedResultName": "Astrology",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-fM93p0pPfcGW2fIHV8ljiqsnLMuXkGQqXTQqYEuLt8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1kLfeRAtB_54VQk5GIsyyebIumKJwHAE5XGtmKWkJqzM/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "called": "Yes",
+            "email id ": "={{ $('Code').item.json.email }}",
+            "dob": "={{ $('Code').item.json.user_dob }}",
+            "next action": "={{ $('Code').item.json.next_action }}",
+            "call summary": "={{ $('Code').item.json.call_summary }}",
+            "interest status": "={{ $('Code').item.json.user_interest_status }}",
+            "row_number": 0,
+            "phone no": "=",
+            "name ": "="
+          },
+          "matchingColumns": [
+            "email id "
+          ],
+          "schema": [
+            {
+              "id": "name ",
+              "displayName": "name ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "phone no",
+              "displayName": "phone no",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email id ",
+              "displayName": "email id ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "dob",
+              "displayName": "dob",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "next action",
+              "displayName": "next action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "call summary",
+              "displayName": "call summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "interest status",
+              "displayName": "interest status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "called",
+              "displayName": "called",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -896,
+        864
+      ],
+      "id": "55ab1ffb-1265-4aa2-a65e-4ce9db159863",
+      "name": "Update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "4k2RNJbeg58aAhB2",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "/**\n * n8n Code node (JavaScript)\n * Extracts: name, email, number, user_dob, next_action, call_summary, user_interest_status\n */\n\nfunction safeParseJSON(input) {\n  if (!input) return null;\n  if (typeof input === 'object') return input;\n  try {\n    return JSON.parse(input);\n  } catch {\n    return null;\n  }\n}\n\nconst results = [];\n\nfor (const item of items) {\n  try {\n    let src = item.json ?? item;\n\n    // Handle array payload\n    if (Array.isArray(src) && src.length > 0) src = src[0];\n\n    // Parse string body if present\n    if (src && typeof src.body === 'string') {\n      const parsed = safeParseJSON(src.body);\n      if (parsed) src = parsed;\n    } else if (src && src.body && typeof src.body === 'object') {\n      src = src.body;\n    }\n\n    // Parse extracted_data\n    let extracted = safeParseJSON(src.extracted_data) ?? src.extracted_data ?? null;\n    if (typeof extracted === 'string') extracted = safeParseJSON(extracted);\n\n    // Helper: try multiple possible key names/locations\n    function pick(...keys) {\n      for (const k of keys) {\n        if (extracted && typeof extracted === 'object' && extracted[k] != null)\n          return extracted[k];\n        if (src && typeof src === 'object' && src[k] != null) return src[k];\n        if (src?.context_details?.recipient_data?.[k] != null)\n          return src.context_details.recipient_data[k];\n      }\n      return null;\n    }\n\n    // Extract main fields\n    const name = pick('name', 'Name', 'user_name', 'full_name');\n    const email = pick('email', 'Email', 'Email id', 'email_id', 'user_email');\n    const number = pick('number', 'Number', 'phone', 'phone_number', 'user_number', 'recipient_phone_number');\n\n    const userDob = pick('user_dob', 'dob', 'birth_date', 'date_of_birth', 'birthDate');\n    const nextAction = pick('next_action', 'nextAction', 'next_step', 'next_step_action');\n    const callSummary = pick('call_summary', 'summary', 'callSummary', 'call_summary_text');\n    let userInterest = pick(\n      'user_interest_status',\n      'user_interest',\n      'userInterestStatus',\n      'userInterest',\n      'user_interested_status',\n      'user_intrested_status'\n    );\n\n    // If user_interest_status missing, parse agent_extraction\n    if (!userInterest && src.agent_extraction) {\n      const ae = safeParseJSON(src.agent_extraction);\n      if (ae && typeof ae === 'object') {\n        for (const topKey of Object.keys(ae)) {\n          const obj = ae[topKey];\n          if (obj?.dispositions) {\n            const disp = Object.values(obj.dispositions).find(\n              v => v && v.toString().trim() !== ''\n            );\n            if (disp) {\n              userInterest = disp;\n              break;\n            }\n          }\n        }\n      }\n    }\n\n    // Infer interest from call summary if still not found\n    if (!userInterest && typeof callSummary === 'string') {\n      const s = callSummary.toLowerCase();\n      if (s.includes('not interested') || s.includes('declined'))\n        userInterest = 'Not Interested';\n      else if (s.includes('partially'))\n        userInterest = 'Partially Interested';\n      else if (s.includes('interested'))\n        userInterest = 'Interested';\n    }\n\n    // Final normalized output\n    results.push({\n      json: {\n        name: name || '',\n        email: email || '',\n        number: number || '',\n        user_dob: userDob || '',\n        next_action: nextAction || '',\n        call_summary: callSummary || '',\n        user_interest_status: userInterest || '',\n        user_intrested_status: userInterest || '' // compatibility alias\n      }\n    });\n  } catch (err) {\n    results.push({\n      json: {\n        name: '',\n        email: '',\n        number: '',\n        user_dob: '',\n        next_action: '',\n        call_summary: '',\n        user_interest_status: '',\n        user_intrested_status: '',\n        _error: err.message\n      }\n    });\n  }\n}\n\nreturn results;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -256,
+        656
+      ],
+      "id": "bb0e1406-3ad0-442f-9e80-e671e93d2008",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.bolna.ai/executions/{{ $json.execution_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer bn-816de3da4921414c9cffb7e59fd8d483"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -400,
+        656
+      ],
+      "id": "05ef8e9a-3e22-490b-a8e8-ce2e2c15a370",
+      "name": "Summary"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.bolna.ai/call",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer bn-816de3da4921414c9cffb7e59fd8d483"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"agent_id\": \"b7c05eae-6462-4b84-9519-3eb4ae607af1\",\n  \"recipient_phone_number\": \"+{{ $json['phone no'] }}\",\n  \"from_phone_number\": \"+918031273977\",\n  \"user_data\": {\n    \"Name\": \"{{ $json['name '] }}\",\n\"Email id\":\"{{ $json['email id '] }}\",\n    \"Requirement\": \"\",\n\"Number\": \"+{{ $json['phone no'] }}\" \n\n    \n  }\n} ",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -704,
+        656
+      ],
+      "id": "3f48a3ca-7f7b-49dc-8a6e-72b7eb4119da",
+      "name": "Calling Agent"
+    },
+    {
+      "parameters": {
+        "amount": 3,
+        "unit": "minutes"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -544,
+        656
+      ],
+      "id": "c1ce2720-481e-4b30-b9f9-bcf326d56f43",
+      "name": "Wait",
+      "webhookId": "3a20186a-7039-4656-a898-1b258465431e"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -896,
+        640
+      ],
+      "id": "05dd747f-0463-4f99-ad5a-d9e9647ef142",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3fc1b55c-a22f-4b9d-a5fe-90963b251e17",
+              "leftValue": "={{ $json.called }}",
+              "rightValue": "=\n",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "ignoreCase": false
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -720,
+        464
+      ],
+      "id": "5efd5a84-8f4b-47d5-bd25-cf8c339c5989",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Code node (JavaScript) - dedupe by phone/email/rowNumber\nconst out = [];\nconst seen = new Set();\n\nfunction normalize(v) {\n  if (v === undefined || v === null) return null;\n  return String(v).trim().toLowerCase();\n}\n\nfor (const item of items) {\n  const phone = normalize(item.json.phone) || null;\n  const email = normalize(item.json.email) || null;\n  // try common row id keys\n  const rowId = normalize(item.json.rowNumber || item.json.rowIndex || item.json.row || item.json.Range) || null;\n\n  const key = phone || email || rowId;\n  if (!key) {\n    // include items without any identifier (rare)\n    out.push(item);\n    continue;\n  }\n\n  if (!seen.has(key)) {\n    seen.add(key);\n    out.push(item);\n  }\n}\n\nreturn out;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -560,
+        448
+      ],
+      "id": "911b4eff-2df9-4a43-8f22-4aee39d5e409",
+      "name": "Code1"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "1-fM93p0pPfcGW2fIHV8ljiqsnLMuXkGQqXTQqYEuLt8",
+          "mode": "list",
+          "cachedResultName": "Astrology",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-fM93p0pPfcGW2fIHV8ljiqsnLMuXkGQqXTQqYEuLt8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-fM93p0pPfcGW2fIHV8ljiqsnLMuXkGQqXTQqYEuLt8/edit#gid=0"
+        },
+        "event": "rowAdded",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        -928,
+        464
+      ],
+      "id": "b773c318-2d6d-49d9-b51a-1e9fa79a3418",
+      "name": "Google Sheets Trigger",
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "Z4eEnAAn7SbnM2y0",
+          "name": "Google Sheets Trigger account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 6
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        368,
+        384
+      ],
+      "id": "ad5652c5-2bfc-423f-94e5-c662014c42ae",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        848,
+        384
+      ],
+      "id": "728efe36-8b2f-474b-92e1-ef09e7d300fd",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        624
+      ],
+      "id": "df1ad4b6-1e3f-40cc-aa7c-6dea55496fea",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "218nfbatbdPwbuYD",
+          "name": "Astro"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1-fM93p0pPfcGW2fIHV8ljiqsnLMuXkGQqXTQqYEuLt8",
+          "mode": "list",
+          "cachedResultName": "Astrology",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-fM93p0pPfcGW2fIHV8ljiqsnLMuXkGQqXTQqYEuLt8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-fM93p0pPfcGW2fIHV8ljiqsnLMuXkGQqXTQqYEuLt8/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {}
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1248,
+        384
+      ],
+      "id": "45147e81-b7f6-44cf-9aaf-b39fbc68599a",
+      "name": "Append or update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "4k2RNJbeg58aAhB2",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "817426798124728",
+        "recipientPhoneNumber": "+919335963562",
+        "textBody": "hehe",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        1536,
+        384
+      ],
+      "id": "65e08dc5-c39b-40f0-bfbd-fed5e9dd4897",
+      "name": "Send message",
+      "webhookId": "4de4af4e-8bf4-425c-94fe-9b0a538cc8d1",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "RKTNKCgeg9cM5olr",
+          "name": "Demo"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 21
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        368,
+        800
+      ],
+      "id": "63fd87b0-4f79-4b3b-b8a6-5dcd1201cd32",
+      "name": "Schedule Trigger1"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1-fM93p0pPfcGW2fIHV8ljiqsnLMuXkGQqXTQqYEuLt8",
+          "mode": "list",
+          "cachedResultName": "Astrology",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-fM93p0pPfcGW2fIHV8ljiqsnLMuXkGQqXTQqYEuLt8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-fM93p0pPfcGW2fIHV8ljiqsnLMuXkGQqXTQqYEuLt8/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        560,
+        800
+      ],
+      "id": "72e23731-22a7-45bd-bae8-0da8eacc6c70",
+      "name": "Get row(s) in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "4k2RNJbeg58aAhB2",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        768,
+        800
+      ],
+      "id": "b897d417-5a85-4886-859d-7be8f7838157",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1472,
+        624
+      ],
+      "id": "60a3dfea-9409-49cb-867b-3faff0ed87a6",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "218nfbatbdPwbuYD",
+          "name": "Astro"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "817426798124728",
+        "recipientPhoneNumber": "+919335963562",
+        "textBody": "hrey",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        1136,
+        800
+      ],
+      "id": "5993cc9f-ee42-4c85-bd34-b507831f7488",
+      "name": "Send message1",
+      "webhookId": "e74b6848-2dc1-481d-a785-d55ce55e4b3a",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "gbHWOduNRrUkV2hX",
+          "name": "demo2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "media",
+        "phoneNumberId": "=817426798124728",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        1408,
+        800
+      ],
+      "id": "e4a01ac0-823c-4536-9eb7-339acab84aa3",
+      "name": "Upload media",
+      "webhookId": "26f5c3ee-8c0b-4318-a2e1-c1b7e51ba1e2",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "RKTNKCgeg9cM5olr",
+          "name": "Demo"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1-fM93p0pPfcGW2fIHV8ljiqsnLMuXkGQqXTQqYEuLt8",
+          "mode": "list",
+          "cachedResultName": "Astrology",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-fM93p0pPfcGW2fIHV8ljiqsnLMuXkGQqXTQqYEuLt8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-fM93p0pPfcGW2fIHV8ljiqsnLMuXkGQqXTQqYEuLt8/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        576,
+        384
+      ],
+      "id": "c51389e6-2e73-4c33-8adf-0dd3e8a0a447",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "4k2RNJbeg58aAhB2",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.prokerala.com/token",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "grant_type",
+              "value": "client_credentials"
+            },
+            {
+              "name": "client_id",
+              "value": "7ef7e459-7737-456a-828d-823995ba4c18"
+            },
+            {
+              "name": "client_secret",
+              "value": "w4VGH2kj3DcCer9BrrepQ2LhwrmHZVWjH6VKD5pm"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        592
+      ],
+      "id": "baf895d9-2b34-41e9-9a36-8845451784d5",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "url": "https://api.prokerala.com/v2/horoscope/daily/advanced",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "datetime",
+              "value": "2025-10-30T00:00:00+05:30"
+            },
+            {
+              "name": "sign",
+              "value": "aries"
+            },
+            {
+              "name": "type",
+              "value": "all"
+            },
+            {
+              "name": "la",
+              "value": "en"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.access_token }}"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        624,
+        592
+      ],
+      "id": "c3b16eb7-c43d-44a0-8c51-13b66c1cbd75",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.pdfmonkey.io/api/v1/current_user",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer v2WkGTNNXXfDZsmAdXez"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"document\": {\n    \"template_id\": \"853E7C88-D39C-486B-B8FB-7E7CEB6EAF9D\",\n    \"payload\": {\n      \"name\": \"Shreshth\",\n      \"date_time\": \"{{ $json.data.datetime }}\",\n      \"zodiac\": {\n        \"name\": \"{{ $json.data.daily_predictions[0].sign.name }}\",\n        \"ruling_planet\": \"{{ $json.data.daily_predictions[0].sign.lord.name }}\",\n        \"symbol\": \"{{ $json.data.daily_predictions[0].sign_info.unicode_symbol }}\",\n        \"modality\": \"{{ $json.data.daily_predictions[0].sign_info.modality }}\",\n        \"element\": \"{{ $json.data.daily_predictions[0].sign_info.triplicity }}\",\n        \"quality\": \"{{ $json.data.daily_predictions[0].sign_info.quadruplicity }}\"\n      },\n      \"prediction\": {\n        \"type\": \"{{ $json.data.daily_predictions[0].predictions[1].type }}\",\n        \"seek\": \"{{ $json.data.daily_predictions[0].predictions[1].seek }}\",\n        \"challenge\": \"{{ $json.data.daily_predictions[0].predictions[1].challenge }}\",\n        \"insight\": \"{{ $json.data.daily_predictions[0].predictions[1].insight }}\",\n        \"text\": \"{{ $json.data.daily_predictions[0].predictions[1].prediction }}\"\n      },\n      \"aspect\": {\n        \"planet_one\": \"{{ $json.data.daily_predictions[0].aspects[0].planet_one.name }}\",\n        \"planet_two\": \"{{ $json.data.daily_predictions[0].aspects[0].planet_two.name }}\",\n        \"aspect_type\": \"{{ $json.data.daily_predictions[0].aspects[0].aspect.name }}\"\n      },\n      \"transit\": {\n        \"name\": \"{{ $json.data.daily_predictions[0].transits[0].name }}\",\n        \"zodiac_name\": \"{{ $json.data.daily_predictions[0].transits[0].zodiac.name }}\",\n        \"house_number\": \"{{ $json.data.daily_predictions[0].transits[0].house_number }}\",\n        \"is_retrograde\": \"{{ $json.data.daily_predictions[0].transits[0].is_retrograde }}\"\n      }\n    }\n  }\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        592
+      ],
+      "id": "adb899f7-9a2b-4519-8704-43808850149a",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "0060af54-8c83-47f7-a47d-ebea32f8647f",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -944,
+        256
+      ],
+      "id": "637f709d-9196-43b2-906b-0a25086cbf72",
+      "name": "Webhook",
+      "webhookId": "0060af54-8c83-47f7-a47d-ebea32f8647f"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1-fM93p0pPfcGW2fIHV8ljiqsnLMuXkGQqXTQqYEuLt8",
+          "mode": "list",
+          "cachedResultName": "Astrology",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-fM93p0pPfcGW2fIHV8ljiqsnLMuXkGQqXTQqYEuLt8/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1-fM93p0pPfcGW2fIHV8ljiqsnLMuXkGQqXTQqYEuLt8/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "name ": "={{ $json.name }}",
+            "email id ": "={{ $json.email }}",
+            "phone no": "={{ $json.phone }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "name ",
+              "displayName": "name ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone no",
+              "displayName": "phone no",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email id ",
+              "displayName": "email id ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "dob",
+              "displayName": "dob",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -528,
+        256
+      ],
+      "id": "5aaaf9e9-7fd6-40b8-8320-727b9a8be96c",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "4k2RNJbeg58aAhB2",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "/**\n * n8n Code node (JavaScript)\n * Input: `items` (what the webhook node provides)\n * Output: array of { json: { name, email, phone } }\n */\n\nconst output = [];\n\nfor (const item of items) {\n  try {\n    // The webhook body can come as:\n    // - item.json.body (stringified JSON) -> e.g. \"{\\\"name\\\":\\\"...\\\"}\"\n    // - item.json.body (already parsed object)\n    // - or in some cases the whole item.json is already the payload array/object\n    let payload = item.json.body ?? item.json;\n\n    // If payload is a string, try to parse it\n    if (typeof payload === 'string') {\n      payload = payload.trim();\n      // Sometimes payload is a JSON string that itself contains a JSON-string in \"body\"\n      // Try to parse repeatedly up to 2 times (safe guard)\n      try {\n        payload = JSON.parse(payload);\n      } catch (e) {\n        // leave as string if parse fails\n      }\n    }\n\n    // Handle case where payload is an array like the one you pasted:\n    // [ { ..., body: \"{\\\"name\\\":\\\"...\\\"}\" } ]\n    if (Array.isArray(payload) && payload.length > 0) {\n      // prefer first element that has a body\n      const first = payload[0];\n      if (first && first.body) {\n        let inner = first.body;\n        if (typeof inner === 'string') {\n          inner = inner.trim();\n          try { inner = JSON.parse(inner); } catch (e) {}\n        }\n        payload = inner;\n      } else {\n        // fallback to first element if it already is the object we want\n        payload = first;\n      }\n    }\n\n    // If payload still has a `body` property (common pattern), unwrap it\n    if (payload && payload.body && typeof payload.body !== 'object') {\n      try {\n        payload.body = JSON.parse(payload.body);\n      } catch (e) {}\n    }\n    if (payload && payload.body && typeof payload.body === 'object' && (payload.body.name || payload.body.email || payload.body.phone)) {\n      payload = payload.body;\n    }\n\n    // Finally, pick fields (defensive defaults)\n    const name = (payload && payload.name) ? String(payload.name) : '';\n    const email = (payload && payload.email) ? String(payload.email) : '';\n    const phone = (payload && payload.phone) ? String(payload.phone) : '';\n\n    output.push({ json: { name, email, phone } });\n  } catch (err) {\n    // On error, output an empty row with error message (helps debugging in n8n)\n    output.push({ json: { name: '', email: '', phone: '', _error: err.message } });\n  }\n}\n\nreturn output;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -736,
+        256
+      ],
+      "id": "18cd68c6-5012-4fdf-9916-1cba7546d646",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "=817426798124728",
+        "recipientPhoneNumber": "+919335963562",
+        "textBody": "={{ $json.whatsapp_message }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        864
+      ],
+      "id": "98822d11-1463-407e-8aed-a32f9aa436bb",
+      "name": "Send message3",
+      "webhookId": "387a86a1-c5a0-4b95-9964-041aea3aa726",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "gbHWOduNRrUkV2hX",
+          "name": "demo2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You will receive data as a JSON array (single element) in this exact format:\n\n[\n  {\n    \"user_dob\": \"{{ $json.dob }}\",\n    \"next_action\": \"{{ $json['next action'] }}\",\n    \"call_summary\": \"{{ $json['call summary'] }}\",\n    \"user_interest_status\": \"{{ $json['interest status'] }}\",\n    \"email\": \"{{ $json['email id '] }}\"\n  }\n]\n\n\nUsing that data, generate one organized WhatsApp follow-up message. Follow this micro-structure inside the single whatsapp_message string:\n\nGreeting line addressing the user by name \"{{ $('Loop Over Items').item.json.name }} \"(or “Friend”).\n\nOne-line call summary (who called and quick context).\n\nNext action: what the user requested or what we will do next.\n\nCTA: short sentence introducing the paid Divya Drishti plan and link: https://divyadrishtii.lovable.app.\n\nOptional contact line with the provided email if available.\n\nShort sign-off (2–4 words).",
+        "options": {
+          "systemMessage": "=You are the WhatsApp Message Creator AI for Divya Drishti.\nImportant — enforce these rules exactly:\n\nReturn exactly one JSON object and nothing else. Do not print explanations, alternatives, or multiple messages.\n\nThe JSON object must have this shape:\n\n{\n  \"whatsapp_message\": \"string\"\n}\n\n\nProduce only one whatsapp_message string. Do not create multiple drafts, variants, or retries. If you are invoked multiple times with the same input, generate the same single message for that input (stateless idempotency — base output only on the input fields).\n\nMessage must be well organized and readable: include a short greeting, 1–2 line call summary, clear next step, CTA (paid plan + link), and a polite sign-off. Use short paragraphs or line breaks to improve clarity.\n\nTone: friendly, warm, spiritual, professional. Avoid robotic phrasing. Keep message concise (aim for 50–120 words).\n\nPersonalize with any available fields (name if present in call_summary, user_dob, user_interest_status, next_action, email). If user name is missing, use “Friend”.\n\nInclude the website link https://divyadrishtii.lovable.app\n exactly as shown.\n\nDo not include internal debug info, IDs, raw JSON arrays, or repeated content inside the message.\n\nIf the input contains contradictory information, use the call_summary as the single source of truth for the user's name and context.\n\nOutput must be UTF-8 safe and ready to send as a WhatsApp text body."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -688,
+        864
+      ],
+      "id": "f4b79084-45e6-47d7-a523-0e9660aa8846",
+      "name": "AI Agent2"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        1088
+      ],
+      "id": "2af94720-3002-4981-8200-19fc9500da72",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "218nfbatbdPwbuYD",
+          "name": "Astro"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "/**\n * n8n Code node (JavaScript)\n * Parses items where item.json.output contains a fenced ```json``` block\n * and returns the parsed JSON properties (e.g. whatsapp_message).\n */\n\nfunction safeParseJSON(str) {\n  try {\n    return JSON.parse(str);\n  } catch (e) {\n    return null;\n  }\n}\n\nfunction extractJsonTextFromFencedBlock(text) {\n  if (!text || typeof text !== 'string') return null;\n\n  // Try to match ```json ... ``` blocks (non-greedy)\n  const fencedMatch = text.match(/```(?:json)?\\s*([\\s\\S]*?)\\s*```/i);\n  if (fencedMatch && fencedMatch[1]) return fencedMatch[1].trim();\n\n  // If no fenced block, try to extract the first {...} JSON object in the string\n  const braceMatch = text.match(/\\{[\\s\\S]*\\}/);\n  if (braceMatch) return braceMatch[0];\n\n  return null;\n}\n\nconst output = [];\n\nfor (const item of items) {\n  try {\n    // The input may be under item.json.output, item.output or item.json.raw\n    let raw = item?.json?.output ?? item?.output ?? item?.json ?? item;\n\n    // If raw is an array (like your example), prefer the first element's output\n    if (Array.isArray(raw) && raw.length > 0) raw = raw[0].output ?? raw[0];\n\n    // If it's an object already with expected keys, push through\n    if (raw && typeof raw === 'object' && raw.whatsapp_message) {\n      output.push({ json: raw });\n      continue;\n    }\n\n    // If it's an object but nested as { output: \"```json\\n{...}\\n```\" }\n    if (typeof raw === 'object' && raw.output && typeof raw.output === 'string') {\n      raw = raw.output;\n    }\n\n    // Now raw should be a string containing the fenced block\n    const jsonText = extractJsonTextFromFencedBlock(String(raw));\n    const parsed = safeParseJSON(jsonText);\n\n    if (parsed && typeof parsed === 'object') {\n      // Normalize key name: ensure whatsapp_message exists as string\n      if (parsed.whatsapp_message && typeof parsed.whatsapp_message === 'string') {\n        output.push({ json: parsed });\n      } else {\n        // push parsed object anyway so you can inspect other fields\n        output.push({ json: parsed });\n      }\n    } else {\n      // If parsing failed, return the raw extracted text so you can debug\n      output.push({\n        json: {\n          _error: 'failed_to_parse_json',\n          raw_extracted_text: jsonText ?? String(raw)\n        }\n      });\n    }\n  } catch (err) {\n    output.push({\n      json: {\n        _error: err.message\n      }\n    });\n  }\n}\n\nreturn output;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -400,
+        864
+      ],
+      "id": "17f8fa64-8508-4953-b940-f2d6a035728b",
+      "name": "Code in JavaScript1"
+    }
+  ],
+  "pinData": {
+    "Google Sheets Trigger": [
+      {
+        "json": {
+          "name ": "Sanjeev verma",
+          "phone no": 919335963562,
+          "email id ": "hype4shreshth@gmail.com",
+          "dob": "",
+          "next action": "",
+          "call summary": "",
+          "interest status": "",
+          "called": ""
+        }
+      }
+    ],
+    "If": [
+      {
+        "json": {
+          "name ": "Sanjeev verma",
+          "phone no": 919335963562,
+          "email id ": "hype4shreshth@gmail.com",
+          "dob": "",
+          "next action": "",
+          "call summary": "",
+          "interest status": "",
+          "called": ""
+        }
+      }
+    ],
+    "Code1": [
+      {
+        "json": {
+          "name ": "Sanjeev verma",
+          "phone no": 919335963562,
+          "email id ": "hype4shreshth@gmail.com",
+          "dob": "",
+          "next action": "",
+          "call summary": "",
+          "interest status": "",
+          "called": ""
+        }
+      }
+    ],
+    "Calling Agent": [
+      {
+        "json": {
+          "status": "queued",
+          "message": "done",
+          "execution_id": "f887391e-68b6-449d-8381-b49b941c2c2c",
+          "run_id": "f887391e-68b6-449d-8381-b49b941c2c2c"
+        }
+      }
+    ],
+    "Wait": [
+      {
+        "json": {
+          "status": "queued",
+          "message": "done",
+          "execution_id": "f887391e-68b6-449d-8381-b49b941c2c2c",
+          "run_id": "f887391e-68b6-449d-8381-b49b941c2c2c"
+        }
+      }
+    ],
+    "Summary": [
+      {
+        "json": {
+          "id": "f887391e-68b6-449d-8381-b49b941c2c2c",
+          "agent_id": "b7c05eae-6462-4b84-9519-3eb4ae607af1",
+          "batch_id": null,
+          "created_at": "2025-11-01T11:08:00.727304",
+          "updated_at": "2025-11-01T11:09:37.397316",
+          "scheduled_at": "2025-11-01T11:08:00.727281",
+          "answered_by_voice_mail": null,
+          "conversation_duration": 50.9,
+          "total_cost": 4.13,
+          "transcript": "assistant: Hi Sanjeev verma! I’m Meera from Divya Dristi. क्या अभी बात करने का सही समय है?\nuser:  hello\nassistant:  Hi! I’m Meera from Divya Dristi — where we provide personalized guidance based on your zodiac and planets. If you share your birth date, time, and place, I can give you a short personalized reading — it’ll take just 2 minutes. Is that okay?\nuser:  नहीं मैं अभी busy हूं बाद बात करूंगा\nassistant:  No problem, when would be a better time to call you back?\nuser:  आप मुझे दो तीन घंटे बाद करूं call\nassistant:  ठीक है, मैं दो-तीन घंटे बाद आपको कॉल करूँगी ताकि आराम से बात हो सके। धन्यवाद!\nuser:  ok bye\nassistant:  धन्यवाद, संजीव जी। आपका दिन शुभ हो। फिर बात होगी। नमस्ते।\n",
+          "usage_breakdown": {
+            "llmModel": {
+              "gpt-4o-mini": {
+                "input": 388,
+                "output": 166
+              },
+              "azure/gpt-4.1-mini": {
+                "input": 7728,
+                "output": 217
+              }
+            },
+            "llmTokens": 0,
+            "synthesizer_model": "bulbul:v2",
+            "transcriber_model": "nova-2",
+            "llm_usage_breakdown": {
+              "hangup": {
+                "input": 6359,
+                "model": "gpt-4o-mini",
+                "output": 28,
+                "provider": "openai",
+                "provider_connected": false
+              },
+              "analytics": null,
+              "extraction": {
+                "input": 194,
+                "model": "gpt-4o-mini",
+                "output": 78,
+                "provider": "azure",
+                "provider_connected": false
+              },
+              "conversation": {
+                "input": 7728,
+                "model": "azure/gpt-4.1-mini",
+                "output": 217,
+                "provider": "azure",
+                "provider_connected": false
+              },
+              "summarization": {
+                "input": 194,
+                "model": "gpt-4o-mini",
+                "output": 88,
+                "provider": "azure",
+                "provider_connected": false
+              }
+            },
+            "synthesizer_provider": "sarvam",
+            "transcriber_duration": 0,
+            "transcriber_provider": "deepgram",
+            "synthesizer_characters": 509,
+            "synthesizer_usage_breakdown": {
+              "provider_connected": false,
+              "welcome_message_cache": false,
+              "conversation_characters": 430,
+              "welcome_message_characters": 79
+            },
+            "transcriber_usage_breakdown": {
+              "provider_connected": false,
+              "transcriber_duration": 0
+            }
+          },
+          "cost_breakdown": {
+            "llm": 0.45400000000000007,
+            "network": 0.813,
+            "platform": 2,
+            "synthesizer": 0.86,
+            "transcriber": 0,
+            "llm_breakdown": {
+              "hangup": 0.096,
+              "analytics": 0,
+              "extraction": 0.008,
+              "conversation": 0.342,
+              "summarization": 0.008
+            },
+            "transfer_cost": 0,
+            "synthesizer_breakdown": {
+              "conversation": 0.86,
+              "welcome_message": 0
+            },
+            "transcriber_breakdown": {
+              "analytics": 0,
+              "conversation": 0
+            }
+          },
+          "extracted_data": {
+            "user_dob": "Not Provided",
+            "next_action": "Follow-up required",
+            "call_summary": "The user, Sanjeev Verma, was contacted by Meera from Divya Dristi for a personalized reading based on his zodiac. He mentioned he was busy and requested a call back in two to three hours.",
+            "user_interest_status": "Partially Interested"
+          },
+          "summary": "The conversation was between an agent named Meera from Divya Dristi and a user named Sanjeev Verma. Meera initiated the call to offer personalized guidance based on Sanjeev's zodiac and planets, asking for his birth details for a short reading. Sanjeev mentioned he was busy and requested to be called back in two to three hours. Meera agreed to the callback time and thanked him before ending the conversation.",
+          "error_message": null,
+          "status": "completed",
+          "agent_extraction": "{\"asst_T3MUlbYNAcyJN8Sd6SgOdOpc\": {\"dispositions\": {\"disposition_1\": \"Not Interested in the program\", \"disposition_2\": \"\", \"disposition_3\": \"\"}}}",
+          "workflow_retries": null,
+          "rescheduled_at": null,
+          "custom_extractions": null,
+          "campaign_id": null,
+          "smart_status": "rescheduled",
+          "user_number": "+919335963562",
+          "agent_number": "+918031273977",
+          "telephony_data": {
+            "duration": "52",
+            "to_number": "+919335963562",
+            "from_number": "+918031273977",
+            "recording_url": "https://aps1.media.plivo.com/v1/Account/MAMZIYMDNIMWQ5YWQXNZ/Recording/1a8db7ba-8e83-4ee7-a1bf-979dab306778.mp3",
+            "hosted_telephony": true,
+            "provider_call_id": "28338489-40dc-4197-a33a-8d31a58f10a8",
+            "call_type": "outbound",
+            "provider": "plivo",
+            "hangup_by": "Plivo",
+            "hangup_reason": "End of inputs from Bolna",
+            "hangup_provider_code": 4010
+          },
+          "transfer_call_data": null,
+          "context_details": {
+            "recipient_data": {
+              "Name": "Sanjeev verma",
+              "Number": "+919335963562",
+              "Email id": "hype4shreshth@gmail.com",
+              "Requirement": ""
+            },
+            "recipient_phone_number": "+919335963562"
+          },
+          "batch_run_details": null,
+          "provider": "plivo"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summary": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calling Agent": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Calling Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets Trigger": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger1": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet1": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message1": {
+      "main": [
+        [
+          {
+            "node": "Upload media",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Send message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Send message3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "ecb4f610-caed-4b6c-9735-b903bacf5da2",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "09e06a46d91018c8e2a713637f3ab4793ec2b5e3cac7a4d525de6ab26a548d6c"
+  },
+  "id": "AAHSXD3g5bDuh7AH",
+  "tags": [
+    {
+      "createdAt": "2025-10-23T11:50:21.992Z",
+      "updatedAt": "2025-10-23T11:50:21.992Z",
+      "id": "j077Tb3rafTpd6Xt",
+      "name": "inbound"
+    },
+    {
+      "createdAt": "2025-10-23T11:50:22.022Z",
+      "updatedAt": "2025-10-23T11:50:22.022Z",
+      "id": "svkDdhTPRZWBm5LI",
+      "name": "outbound"
+    }
+  ]
+}

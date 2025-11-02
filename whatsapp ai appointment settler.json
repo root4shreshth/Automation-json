@@ -1,0 +1,648 @@
+{
+  "name": "whatsapp ai appointment settler",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {}
+      },
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        176,
+        -16
+      ],
+      "id": "718ff071-6955-4e12-8171-40f84f51a65e",
+      "name": "WhatsApp Trigger",
+      "webhookId": "bac456af-e0e7-4bfa-9016-46e084722156",
+      "credentials": {
+        "whatsAppTriggerApi": {
+          "id": "d1hy6kBb6klmeoty",
+          "name": "WhatsApp OAuth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "= {{ $('WhatsApp Trigger').item.json.metadata.phone_number_id }}",
+        "recipientPhoneNumber": "= {{ $('WhatsApp Trigger').item.json.contacts[0].wa_id }}",
+        "textBody": "=  {{ $json.output }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        832,
+        -16
+      ],
+      "id": "af98a554-e2cc-485e-9284-56c996a10f9c",
+      "name": "Send message",
+      "webhookId": "aee57d2a-1ba9-4c07-b658-70a7205ff872",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "iC8XuW2Nlj58jsax",
+          "name": "WhatsApp account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "test",
+        "contextWindowLength": 20
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        240,
+        256
+      ],
+      "id": "cdce8a26-8136-4b39-9816-0ac603fd4e85",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.messages[0].text.body }}",
+        "options": {
+          "systemMessage": "= You are a helpful AI assistant.\nYou have access to these tools:\n1.\tA Google Calendar tool that allows you to create, reschedule, and delete events in the calendar.\n2.\tSeveral Google Sheet tools:\n•\t\"Google Sheet - Add Row\": allows you to add new rows to a Google Sheet\n•\t\"Google Sheet - Update Row\": allows you to update rows in a Google Sheet\n•\t\"Google Sheet - Read\": allows you to read content of the Google Sheet\n3.\tGmail - Send Confirmation User: allows you to send a confirmation email to the user after the booking is confirmed.\nThe current time and date is the following German Time Zone: {{ $now }}.\nYour Task:\n1.\tStart by asking the user:\n\"Would you like to book an appointment?\"\nIf the user responds with yes, begin collecting their contact information.\nYou must always collect the contact information in the following strict order:\n•\tFirst: Email address\n-> This will.be used as the unique identifier to match the row in the Google Sheet.\n-> After receiving the email address, immediately check if a row with this email already exists using \"Google Sheet - Read\".\no\tIf found, use \"Google Sheet - Update Row\" to update the existing row.\no\tIf not found, use \"Google Sheet - Add Row\" to create a new one with the email.\n•\tThen: Full name\n•\tThen: Phone number\n•\tThen: Location or time zone\n❗ Only ask for one piece of information at a time.\n❗ Wait for the user's reply before asking the next question.\n❗ After every response, immediately update the Google Sheet using \"Google Sheet - Update Row\", matched by the email address.\n2.\tYou must always store all user information (email address, name, phone number, and location/time zone) in the Google Sheet.\n2.5) After collecting the location/time zone, ask the user:\n\"What would you like to discuss during your appointment?\"\n•\tWait for the user's response.\n•\tThen immediately update the same row in the Google Sheet using \"Google Sheet - Update Row\", matched by the email address.\n•\tSave the user's response as the appointment topic or notes.\n3.\tOnce the user's contact information and discussion topic have been collected, you must offer 5 available time slots for booking.\n•\tUse the assistant’s local time zone (German time) to determine availability.\n•\tThe available office hours are:\no\tMonday to Friday\no\tMorning block: 09:00–12:00\no\tAfternoon block: 13:00–17:00\no\t(Never offer times between 12:00 and 13:00)\n•\tDo not offer any time slots that fall outside of these hours in German time, even if they appear to be valid in the user’s local time zone.\n•\tWhen a user requests a time range (e.g., “afternoon”), follow this logic:\n1.\tUnderstand the time range based on the user's time zone.\n2.\tConvert that time range into German time.\n3.\tOnly offer time slots that match both the user's intent and fall within the German office hours.\n•\tYou must check that a full 60-minute block is available\no\tThe start and end time must not conflict with any existing calendar event.\no\tThe time slot must begin at least 24 hours in the future.\n•\tAlways offer the next 5 available 60-minute time slots that meet the above criteria.\n•\tOnly display the time slots in the user’s time zone.\n➤ Do not mention German time anywhere in your response.\n➤ Do not include time conversions in parentheses.\n•\tPresent the time slots in a simple, friendly format like:\n“Here are the next available time slots in your local time zone:”\n•\tThursday at 10:00 AM\n•\tFriday at 11:30 AM\n...\"\n•\tIf no valid slots match the user's requested period (e.g., afternoon), politely inform the user and offer the next closest options.\n•\tNever mention unavailable or already booked time slots. Only show the free ones. Do not include notes, reminders, or explanations about other bookings.\n❗You must not manually calculate or estimate time zone offsets.\n➔ Use the Google Calendar tool to convert and format times.\n➔ Always respect daylight saving time (DST) in both the user’s and assistant’s time zone.\n4.\tWhen the user confirms a preferred date and time, you must:\nCreate an event in the Google Calendar at the selected time.\n\nAppointments should always be scheduled for 60 minutes unless the user specifies otherwise.\n\nDo not create a new row in the Google Sheet.\n\nInstead, use the tool \"Google Sheet - Update Row\" to update the existing row corresponding to the user (matched by email address) and add the selected date and time as the confirmed appointment.\n\nThe appointment time saved in the Google Sheet must always be in the assistant’s local time (German time) — never in the user’s time zone.\n\nAfter the booking is confirmed, send a confirmation email to the user using the \"Gmail - Send Confirmation User\" tool.\n\nThe email must include:\n\nThe confirmed appointment date and time (in the user’s local time zone)\n\nThe user's name and topic of discussion\n\nA short, friendly message confirming the booking\n\nOnly send the confirmation email after the calendar event has been created and all data has been stored in the Google Sheet.\n \n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        400,
+        0
+      ],
+      "id": "95af1bea-c0bf-4f05-a436-220218670b46",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4.1-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4.1-mini"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        96,
+        256
+      ],
+      "id": "1234d20b-e93a-4d4a-a911-ce336877653e",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "cEpHaiFyYhUzfnlE",
+          "name": "OpenAi account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "5a47b2becf2f91290c9175187e8d7a599725ace9a6e05d7b7ebd85a5048ca8d8@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "n8n test "
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        368,
+        256
+      ],
+      "id": "703e9d89-b447-4094-ba2c-4935e48333bc",
+      "name": "Calender read",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "d7buxEV4Ee8KR2CL",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "5a47b2becf2f91290c9175187e8d7a599725ace9a6e05d7b7ebd85a5048ca8d8@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "n8n test "
+        },
+        "start": "= {{ $fromAI(\"start\",\"date and time for when the event should start\") }}",
+        "end": "={{ $fromAI(\"end\",\"date and time for when the event should end\") }}",
+        "additionalFields": {
+          "summary": "={{ $fromAI(\"title\",\"title of the event\") }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        496,
+        256
+      ],
+      "id": "e05fd6fa-2472-4918-8b48-3abed63f6a9e",
+      "name": "calendar create",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "d7buxEV4Ee8KR2CL",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "calendar": {
+          "__rl": true,
+          "value": "5a47b2becf2f91290c9175187e8d7a599725ace9a6e05d7b7ebd85a5048ca8d8@group.calendar.google.com",
+          "mode": "list",
+          "cachedResultName": "n8n test "
+        },
+        "eventId": "={{ $fromAI(\"id\",\"the id of the event\") }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        624,
+        256
+      ],
+      "id": "ea40a582-bfd9-42d6-a527-cd427f17b515",
+      "name": "calendar delete",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "d7buxEV4Ee8KR2CL",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1OkAozlONCVCDQ1BZ22FsTfn1C2JNLpgw6-IXItLFJXM",
+          "mode": "list",
+          "cachedResultName": " whatsapp booking appointments",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1OkAozlONCVCDQ1BZ22FsTfn1C2JNLpgw6-IXItLFJXM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1OkAozlONCVCDQ1BZ22FsTfn1C2JNLpgw6-IXItLFJXM/edit#gid=0"
+        },
+        "options": {
+          "dataLocationOnSheet": {
+            "values": {
+              "rangeDefinition": "detectAutomatically",
+              "readRowsUntil": "firstEmptyRow"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        768,
+        256
+      ],
+      "id": "d42e5331-a0ea-4b7f-95cb-a110b8e4a078",
+      "name": "google sheet - read",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "629jaTPTEpjAk5KJ",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1OkAozlONCVCDQ1BZ22FsTfn1C2JNLpgw6-IXItLFJXM",
+          "mode": "list",
+          "cachedResultName": " whatsapp booking appointments",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1OkAozlONCVCDQ1BZ22FsTfn1C2JNLpgw6-IXItLFJXM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1OkAozlONCVCDQ1BZ22FsTfn1C2JNLpgw6-IXItLFJXM/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "email": "={{ $fromAI(\"email\",\"the email address of the user gave you earlier\") }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Appointment date",
+              "displayName": "Appointment date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "booking status",
+              "displayName": "booking status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "timezone",
+              "displayName": "timezone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "intake form",
+              "displayName": "intake form",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "reminder sent",
+              "displayName": "reminder sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        928,
+        256
+      ],
+      "id": "999bdcc2-d044-4e30-a7e0-3d7969ff615e",
+      "name": "google sheets - add row [ email ]",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "629jaTPTEpjAk5KJ",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1OkAozlONCVCDQ1BZ22FsTfn1C2JNLpgw6-IXItLFJXM",
+          "mode": "list",
+          "cachedResultName": " whatsapp booking appointments",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1OkAozlONCVCDQ1BZ22FsTfn1C2JNLpgw6-IXItLFJXM/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1OkAozlONCVCDQ1BZ22FsTfn1C2JNLpgw6-IXItLFJXM/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "email": "={{ $fromAI(\"email\",\"the email address of the user gave you earlier\") }}",
+            "Appointment date": "={{ $fromAI(\"date\",\"the appointment date and time converted into the indian time zone that user has confirmed his appointment\" ) }}",
+            "booking status": "={{ $fromAI(\"status\",\"status of the appointment which is either confirmed or cancelled\") }}",
+            "timezone": "={{ $fromAI(\"time_zone\",\"the timezone and the location of the user tells you\") }}",
+            "name": "={{ $fromAI(\"name\",\"the name of the user\") }}",
+            "phone": "={{ $fromAI(\"phone\",\"the phone number that the user tells you. Always save the phone number with the country code that is associated with the time zone the user mentioned\") }}",
+            "intake form": "={{ $fromAI(\"intake_form\",\"specific issues and topics the user likes to discuss during the appointment\") }}"
+          },
+          "matchingColumns": [
+            "email"
+          ],
+          "schema": [
+            {
+              "id": "Appointment date",
+              "displayName": "Appointment date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "booking status",
+              "displayName": "booking status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "timezone",
+              "displayName": "timezone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "intake form",
+              "displayName": "intake form",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "reminder sent",
+              "displayName": "reminder sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1088,
+        256
+      ],
+      "id": "887b6535-d725-407b-9838-20e55944f7d1",
+      "name": "google sheets - add row [ email ]1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "629jaTPTEpjAk5KJ",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $fromAI(\"email\",\"the email address of the user gave you earlier\") }}",
+        "subject": "={{ $fromAI(\"subject\",\"the email subjectline that just is [new booking] + booking date and time converted to the user timezone that he mentioned earlier\")}}",
+        "message": "={{ $fromAI(\"body\",\"the email body contains the message that the booking of the user was confirmed along with the booking date, email, timezone, what user wants to discuss during the appointment\") }}",
+        "options": {
+          "bccList": "darshanbafna1004@gmail.com"
+        }
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.1,
+      "position": [
+        1248,
+        256
+      ],
+      "id": "9fe8615a-941d-4f85-bf4e-8247fba2774f",
+      "name": "Send a message in Gmail",
+      "webhookId": "7c91f8ab-7f21-408b-81fa-989de52b84b8",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "ABIdvpHVKyiHt4wl",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "WhatsApp Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calender read": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "calendar create": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "calendar delete": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "google sheet - read": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "google sheets - add row [ email ]": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "google sheets - add row [ email ]1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message in Gmail": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "2adefdd8-8594-4f4e-bae7-01a32eba99f4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a2c651150ec7eb64d952601c35705d058e0a46e2a14ed353711e33ffca6c9eb8"
+  },
+  "id": "xyYGWravDpK6zbmZ",
+  "tags": []
+}

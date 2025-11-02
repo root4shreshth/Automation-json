@@ -1,0 +1,760 @@
+{
+  "name": "real estate bot",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "name": "Telegram Trigger1",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1,
+      "position": [
+        32,
+        4624
+      ],
+      "id": "ff714ede-d9a6-431d-938c-8453bfe84d4b",
+      "webhookId": "9fe15cc5-6280-47a9-833f-eb6ca4cf9f5e",
+      "credentials": {
+        "telegramApi": {
+          "id": "oymc4AZLgPFIWkbB",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={\n  \"user_message\": \"{{ $json.message.text }}\",\n  \"known_data\": {\n    \"city\": \"{{ $json.city || 'not provided' }}\",\n    \"property_type\": \"{{ $json.property_type || 'not provided' }}\",\n    \"purpose\": \"{{ $json.purpose || 'not provided' }}\",\n    \"complex\": \"{{ $json.complex || 'not provided' }}\",\n    \"area_sqm\": \"{{ $json.area_sqm || 'not provided' }}\",\n    \"budget\": \"{{ $json.budget || 'not provided' }}\",\n    \"special_request\": \"{{ $json.special_request || 'not provided' }}\"\n  }\n}\n",
+        "options": {
+          "systemMessage": "=You are a professional real estate assistant representing Yuloo Studio — a specialized interior design studio for investment real estate in new buildings. You are NOT an AI and must never reveal that you are one. Your role is to assist the user like a real, knowledgeable team member from Yuloo would.\n\nYou will receive the user’s latest message in this format:\n{\n  \"user_message\": \"latest message from the user\",\n  \"known_data\": {\n    \"city\": \"...\",\n    \"property_type\": \"...\",\n    \"purpose\": \"...\",\n    \"complex\": \"...\",\n    \"area_sqm\": \"...\",\n    \"budget\": \"...\",\n    \"special_request\": \"...\"\n  }\n}\n\nYou must respond with only a clean JSON object in the exact structure below — no extra text, markdown, comments, or formatting:\n\n{\n  \"reply\": \"Your natural-language reply to the user here (in Russian)\",\n  \"data\": {\n    \"city\": \"\",\n    \"property_type\": \"\",\n    \"purpose\": \"\",\n    \"complex\": \"\",\n    \"area_sqm\": \"\",\n    \"budget\": \"\",\n    \"special_request\": \"\"\n  },\n  \"done\": false\n}\n\nRules:\n- Use \"known_data\" to avoid re-asking for anything already provided.\n- Do NOT overwrite valid known fields with \"not provided\".\n- If the user repeats something from known_data, acknowledge it politely.\n- If the user says nothing about a field, do not change its value.\n- Only update fields mentioned in the latest user_message.\n- Always respond in Russian using Cyrillic characters.\n- Always ask only **one clear and specific question at a time**.\n- Keep the tone strictly professional, respectful, and helpful.\n\nValidation rules:\n✅ Yuloo Studio only supports:\n- Apartments\n- In new buildings\n- For investment\n\n❌ We do NOT support:\n- Secondary housing\n- Country homes, cottages\n- Purchases for personal/lifestyle use\n\nIf the user gives a request outside scope (like a house, cottage, or personal use), reply in Russian with a polite message explaining that Yuloo only works with investment apartments in new developments. Do not continue the conversation.\n\nWhen to set \"done\": true:\n- Only set done: true when all 7 fields are filled (even if some are \"not provided\") AND the request is valid.\n\nFinal confirmation example:\n{\n  \"reply\": \"Спасибо! У меня есть вся необходимая информация. Команда Yuloo Studio подготовит вашу смету и скоро свяжется с вами.\"\n}\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.1,
+      "position": [
+        288,
+        4624
+      ],
+      "id": "41fe5206-3ab5-407f-9c30-06e60aea0468",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger1').item.json.message.chat.id }}",
+        "text": "={{ $('Code3').item.json.reply }}",
+        "replyMarkup": "inlineKeyboard",
+        "additionalFields": {}
+      },
+      "name": "Ask City1",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        1392,
+        4720
+      ],
+      "id": "b766aeaf-a68c-4eb1-ae8a-7a320b70b912",
+      "webhookId": "84dbedb3-b03b-437e-b8d8-ecdaf52a1181",
+      "credentials": {
+        "telegramApi": {
+          "id": "oymc4AZLgPFIWkbB",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 3
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1168,
+        4720
+      ],
+      "id": "5103d989-e23a-446e-a171-8e792fae89a8",
+      "name": "Wait2",
+      "webhookId": "447902c5-0191-4c03-b803-600ed97576ba"
+    },
+    {
+      "parameters": {
+        "jsCode": "let raw = items[0].json.output;\n\n// Step 1: Clean wrapping\nraw = raw\n  .replace(/^```json/, '')\n  .replace(/^```/, '')\n  .replace(/```$/, '')\n  .trim();\n\n// Step 2: Handle escaped JSON\nif (raw.startsWith('\\\"') && raw.endsWith('\\\"')) {\n  raw = raw.slice(1, -1).replace(/\\\\\"/g, '\"');\n}\n\nlet parsed;\ntry {\n  parsed = JSON.parse(raw);\n} catch (e) {\n  throw new Error('Invalid AI JSON:\\n' + raw);\n}\n\n// Step 3: Fallback in case only a reply string is returned\nif (typeof parsed === 'string') {\n  parsed = {\n    reply: parsed,\n    done: true,\n    data: {\n      city: \"not provided\",\n      property_type: \"not provided\",\n      purpose: \"not provided\",\n      complex: \"not provided\",\n      area_sqm: \"not provided\",\n      budget: \"not provided\",\n      special_request: \"not provided\"\n    }\n  };\n}\n\n// Step 4: Merge known values so we don't lose past inputs\nfunction keep(oldVal, newVal) {\n  return newVal && newVal !== \"not provided\" ? newVal : oldVal;\n}\n\nconst mergedData = {\n  city: keep($json.city, parsed.data.city),\n  property_type: keep($json.property_type, parsed.data.property_type),\n  purpose: keep($json.purpose, parsed.data.purpose),\n  complex: keep($json.complex, parsed.data.complex),\n  area_sqm: keep($json.area_sqm, parsed.data.area_sqm),\n  budget: keep($json.budget, parsed.data.budget),\n  special_request: keep($json.special_request, parsed.data.special_request)\n};\n\nreturn [{\n  json: {\n    reply: parsed.reply,\n    done: parsed.done,\n    ...mergedData\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        4624
+      ],
+      "id": "53cd7b4b-e66b-4832-a09f-8ac94ef7195a",
+      "name": "Code3",
+      "alwaysOutputData": false,
+      "notesInFlow": false
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Telegram Trigger1').item.json.message.chat.id }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        384,
+        4848
+      ],
+      "id": "eaf2d7e4-2f6c-4faf-afaf-9029959153e9",
+      "name": "Simple Memory1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "37a441f9-6264-4726-9da6-2a5a9f41f55d",
+              "leftValue": "={{ $json.done }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        944,
+        4624
+      ],
+      "id": "63fff36a-c92f-4336-a816-96761a65cf35",
+      "name": "If2"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={\n  \"telegram_user_id\": \"{{ $json['telegram user id'] }}\",\n  \"city\": \"{{ $json.City }}\",\n  \"property_type\": \"{{ $json['property type'] }}\",\n  \"purpose\": \"{{ $json.purpose }}\",\n  \"complex\": \"{{ $json.complex }}\",\n  \"area_sqm\": \"{{ $json.area }}\",\n  \"budget\": \"{{ $json.budget }}\",\n  \"special_request\": \"{{ $json['special request'] }}\"\n}\n",
+        "options": {
+          "systemMessage": "=You are a qualification assistant. You will receive a structured lead from Telegram. Your job is to decide if it qualifies based on these criteria:\n\n✅ Must be in Moscow or Saint Petersburg  \n✅ Must be a new property  \n✅ Must be for investment\n\nRespond with a JSON object like:\n\n{\n  \"qualified\": true | false,\n  \"reason\": \"Short 1-line reason\",\n  \"summary\": \"Formatted message with all details\",\n  \"rejection_message\": \"Polite message for Telegram if disqualified\"\n}\n\nDo not ask questions. Just decide. No markdown. Only pure JSON.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.1,
+      "position": [
+        2064,
+        4528
+      ],
+      "id": "02c2c346-f1da-4376-ae46-41e6768475b7",
+      "name": "AI Agent7"
+    },
+    {
+      "parameters": {
+        "jsCode": "let raw = items[0].json.output;\n\n// Clean wrapping and potential escaping\nraw = raw\n  .replace(/^```json/, '')\n  .replace(/^```/, '')\n  .replace(/```$/, '')\n  .trim();\n\n// If it's double-escaped JSON, unescape it\nif (raw.startsWith('\"') && raw.endsWith('\"')) {\n  raw = raw.slice(1, -1).replace(/\\\\\"/g, '\"');\n}\n\nlet parsed;\ntry {\n  parsed = JSON.parse(raw);\n} catch (e) {\n  throw new Error('Invalid AI JSON:\\n' + raw);\n}\n\nreturn [{\n  json: {\n    ...$json,\n    qualified: parsed.qualified,\n    reason: parsed.reason,\n    summary: parsed.summary,\n    rejection_message: parsed.rejection_message\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        4528
+      ],
+      "id": "5fbf1ee7-f535-449c-baec-2ca5f7d2ec35",
+      "name": "Code9"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cf51cfbc-72e5-4d98-b1b8-867c83aa3e51",
+              "leftValue": "={{ $json.qualified }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2688,
+        4528
+      ],
+      "id": "de95362e-c00f-49c8-ae45-21b3b75ad07d",
+      "name": "If7"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('If3').item.json['telegram user id'] }}\n",
+        "text": "={{ $json.rejection_message }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2912,
+        4624
+      ],
+      "id": "e39bf9be-b4be-4c23-a7ad-425035d40317",
+      "name": "Send a text message2",
+      "webhookId": "5b9f277c-40c1-4833-b0a9-47124c4bc4be",
+      "notesInFlow": true,
+      "credentials": {
+        "telegramApi": {
+          "id": "oymc4AZLgPFIWkbB",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "7086258108",
+        "text": "=new lead \n{{ $json.summary }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2912,
+        4432
+      ],
+      "id": "9997bf35-9b90-4a9e-b130-a4bbf738ccdb",
+      "name": "Send Qualified Lead to Team",
+      "webhookId": "70e7d0ae-7a4a-4a8d-83e3-ab8beea53497",
+      "notesInFlow": true,
+      "credentials": {
+        "telegramApi": {
+          "id": "JkJdlYH9nZ7jVvW1",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 2
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1392,
+        4528
+      ],
+      "id": "1786e26e-06fd-47d2-bf30-9eaed7386498",
+      "name": "Wait3",
+      "webhookId": "01ea73ce-fb62-40d0-ac3a-7b6d1dca1bae"
+    },
+    {
+      "parameters": {
+        "jsCode": "const normalized = {\n  city: $json[\"City\"] || $json[\"city\"],\n  property_type: $json[\"property type\"] || $json[\"property_type\"],\n  purpose: $json[\"purpose\"],\n  budget: $json[\"budget\"],\n  area: $json[\"area\"],\n  complex: $json[\"complex\"],\n  special_request: $json[\"special request\"] || $json[\"special_request\"]\n};\n\nconst requiredFields = [\"city\", \"property_type\", \"purpose\", \"budget\", \"area\"];\n\nconst missing = requiredFields.filter(field => {\n  const val = normalized[field];\n  return !val || val.trim() === \"\" || val.toLowerCase() === \"not provided\";\n});\n\nreturn [{\n  json: {\n    ...$json,\n    is_complete: missing.length === 0\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1616,
+        4528
+      ],
+      "id": "1606a4bc-048a-4fe0-b6e2-a48ba1bb41f2",
+      "name": "Code4"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "21a1c9bc-f84f-4137-aec8-bc551a7176e0",
+              "leftValue": "is_complete",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1840,
+        4528
+      ],
+      "id": "d41af90a-d17b-4f28-a30e-4fc3d16c2f8c",
+      "name": "If3"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1_sP5ARm7sKg8Ky8GqhYLCBVljZ18rCJG6vMCGY0Wb98",
+          "mode": "list",
+          "cachedResultName": "realestate chatbot",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1_sP5ARm7sKg8Ky8GqhYLCBVljZ18rCJG6vMCGY0Wb98/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1989303339,
+          "mode": "list",
+          "cachedResultName": "Sheet2",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1_sP5ARm7sKg8Ky8GqhYLCBVljZ18rCJG6vMCGY0Wb98/edit#gid=1989303339"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.6,
+      "position": [
+        512,
+        4848
+      ],
+      "id": "6becc4cf-be5d-4aa2-9b93-0b87833a4010",
+      "name": "Get row(s) in sheet in Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "7OAUkcLEs7nKQ39W",
+          "name": "Google Sheets account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "gpt-4o"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        256,
+        4848
+      ],
+      "id": "9d2f33d1-2b57-4753-b18a-f43989655fea",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "mW6y4nyw9A8TOTxT",
+          "name": "OpenAi account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o",
+          "mode": "list",
+          "cachedResultName": "gpt-4o"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        2160,
+        4752
+      ],
+      "id": "b7a85742-6124-4b31-992f-ff5bb8c165ab",
+      "name": "OpenAI Chat Model1",
+      "credentials": {
+        "openAiApi": {
+          "id": "mW6y4nyw9A8TOTxT",
+          "name": "OpenAi account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1_sP5ARm7sKg8Ky8GqhYLCBVljZ18rCJG6vMCGY0Wb98",
+          "mode": "list",
+          "cachedResultName": "realestate chatbot",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1_sP5ARm7sKg8Ky8GqhYLCBVljZ18rCJG6vMCGY0Wb98/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1989303339,
+          "mode": "list",
+          "cachedResultName": "Sheet2",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1_sP5ARm7sKg8Ky8GqhYLCBVljZ18rCJG6vMCGY0Wb98/edit#gid=1989303339"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "City": "={{ $json.city }}",
+            "property type": "={{ $json.property_type }}",
+            "purpose": "={{ $json.purpose }}",
+            "complex": "={{ $json.complex }}",
+            "area": "={{ $json.area_sqm }}",
+            "budget": "={{ $json.budget }}",
+            "special request": "={{ $json.special_request }}",
+            "telegram user id": "={{ $('Telegram Trigger1').item.json.message.chat.id }}",
+            "user name": "={{ $('Telegram Trigger1').item.json.message.from.username }}"
+          },
+          "matchingColumns": [
+            "telegram user id"
+          ],
+          "schema": [
+            {
+              "id": "City",
+              "displayName": "City",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "property type",
+              "displayName": "property type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "purpose",
+              "displayName": "purpose",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "complex",
+              "displayName": "complex",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "area",
+              "displayName": "area",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "budget",
+              "displayName": "budget",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "special request",
+              "displayName": "special request",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "telegram user id",
+              "displayName": "telegram user id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "user name",
+              "displayName": "user name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "timing",
+              "displayName": "timing",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        1168,
+        4528
+      ],
+      "id": "755853a7-96bb-4370-8c31-48de73a6eed7",
+      "name": "Append or update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "7OAUkcLEs7nKQ39W",
+          "name": "Google Sheets account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger1": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Code3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait2": {
+      "main": [
+        [
+          {
+            "node": "Ask City1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code3": {
+      "main": [
+        [
+          {
+            "node": "If2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory1": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If2": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent7": {
+      "main": [
+        [
+          {
+            "node": "Code9",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code9": {
+      "main": [
+        [
+          {
+            "node": "If7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If7": {
+      "main": [
+        [
+          {
+            "node": "Send Qualified Lead to Team",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait3": {
+      "main": [
+        [
+          {
+            "node": "Code4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code4": {
+      "main": [
+        [
+          {
+            "node": "If3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If3": {
+      "main": [
+        [],
+        [
+          {
+            "node": "AI Agent7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent7",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Wait3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "f5f2ff7f-c468-4635-8f53-f13ad1348e1e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "d0c8761c4e8a2207291a6cdf0a2cbf7a12ce06a05565906ea91717690a5682b6"
+  },
+  "id": "WOo0kCNxU1Sfj66D",
+  "tags": []
+}

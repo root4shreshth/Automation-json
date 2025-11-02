@@ -1,0 +1,401 @@
+{
+  "name": "My workflow 10",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// 1) Get the raw Gemini response text\nconst rawText =\n  $json.candidates?.[0]?.content?.parts?.[0]?.text || \"\";\n\nif (!rawText) {\n  return [\n    {\n      json: {\n        error: \"No text found in the Gemini response\",\n      },\n    },\n  ];\n}\n\n// 2) Remove ```json and ``` if present\nconst cleanedText = rawText\n  .replace(/```json/i, \"\")\n  .replace(/```/g, \"\")\n  .trim();\n\n// 3) Attempt to parse the cleaned JSON\nlet parsedData;\ntry {\n  parsedData = JSON.parse(cleanedText);\n} catch (err) {\n  return [\n    {\n      json: {\n        error: \"Failed to parse JSON\",\n        details: err.message,\n        rawTextSnippet: rawText.slice(0, 300),\n      },\n    },\n  ];\n}\n\n// 4) Separate main entities\nconst salesContractDetails = parsedData.sales_contract_details || {};\nconst buyerDetails = parsedData.buyer_details || {};\nconst sellerDetails = parsedData.seller_details || {};\nconst termsAndConditions = parsedData.terms_and_conditions || {};\n\n// 5) Return structured JSON for further workflow use\nreturn [\n  {\n    json: {\n      salesContractDetails,\n      buyerDetails,\n      sellerDetails,\n      termsAndConditions,\n      rawData: parsedData, // optional, remove if not needed\n    },\n  },\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        48
+      ],
+      "id": "439e4ae9-8f93-499b-8b90-4e80f74fb743",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "labelIds": [
+            "Label_4908481707025331537"
+          ],
+          "readStatus": "read"
+        },
+        "options": {
+          "dataPropertyAttachmentsPrefixName": "attachment_",
+          "downloadAttachments": true
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -128,
+        272
+      ],
+      "id": "68428c99-ef09-4bbd-bc8e-db56b9c13a4a",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "yPLew0NkravXRdB9",
+          "name": "RAjmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "text": "=You are a precise document parser and data extraction assistant. You must analyze uploaded purchase order (PO) PDFs and extract all fields in clean, structured JSON format. Always include all possible data points even if some are missing.",
+        "inputType": "binary",
+        "simplify": false,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        496,
+        272
+      ],
+      "id": "ce1ddb73-11cc-445a-99fa-7da16f2d2802",
+      "name": "Analyze document",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "xCpYg0C1cPDNVspk",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputDataFieldName": "attachment_0",
+        "name": "={{ $json.subject }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1ZyVJGdy6J76mBfyhMlyXebi8WbdijyTh",
+          "mode": "list",
+          "cachedResultName": "PO sample workflow ",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1ZyVJGdy6J76mBfyhMlyXebi8WbdijyTh"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        48,
+        272
+      ],
+      "id": "c67065f6-6946-40de-b08c-3b5cda2885d0",
+      "name": "Upload file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "8G5vBVS1PBNWGfHa",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.webViewLink }}",
+          "mode": "url"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        256,
+        272
+      ],
+      "id": "2e41630e-8437-4763-84e4-dd0022141398",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "8G5vBVS1PBNWGfHa",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "Validation Process"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        80,
+        32
+      ],
+      "typeVersion": 1,
+      "id": "57f21765-0711-495f-a53b-5626c8ce1486",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "Approval form Whatsapp",
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        336,
+        32
+      ],
+      "typeVersion": 1,
+      "id": "31825f3f-ca70-4f02-9a48-017a555f53c6",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1hDKYGuHqMTO3hXUGgW4ggXHEabTJP4vY3N9yJJuL7SA",
+          "mode": "list",
+          "cachedResultName": "PO - Almir",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1hDKYGuHqMTO3hXUGgW4ggXHEabTJP4vY3N9yJJuL7SA/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1hDKYGuHqMTO3hXUGgW4ggXHEabTJP4vY3N9yJJuL7SA/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "goods": "={{ $json.termsAndConditions.goods }}",
+            "quantity": "={{ $json.termsAndConditions.quantity }}",
+            "price": "={{ $json.termsAndConditions.price }}",
+            "value": "={{ $json.termsAndConditions.value }}",
+            "origin": "={{ $json.termsAndConditions.origin }}",
+            "shipment_period": "={{ $json.termsAndConditions.time_of_shipment }}",
+            "port_loading": "={{ $json.termsAndConditions.port_of_loading }}",
+            "port_discharge": "={{ $json.termsAndConditions.port_of_discharge }}",
+            "payment_terms": "={{ $json.termsAndConditions.payment_terms }}",
+            "sales_contract_number": "={{ $json.rawData.sales_contract_number }}",
+            "buyer_name": "={{ $json.rawData.buyer.name }}",
+            "seller_name": "={{ $json.rawData.seller.name }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "sales_contract_number",
+              "displayName": "sales_contract_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "buyer_name",
+              "displayName": "buyer_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "seller_name",
+              "displayName": "seller_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "goods",
+              "displayName": "goods",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "quantity",
+              "displayName": "quantity",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "price",
+              "displayName": "price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "value",
+              "displayName": "value",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "origin",
+              "displayName": "origin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "shipment_period",
+              "displayName": "shipment_period",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "port_loading",
+              "displayName": "port_loading",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "port_discharge",
+              "displayName": "port_discharge",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "payment_terms",
+              "displayName": "payment_terms",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        640,
+        48
+      ],
+      "id": "60d18f4b-1052-40c2-aeab-180052e9222d",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "8CKSQ5OrETZRK06Y",
+          "name": "Raj"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Upload file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze document": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload file": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Analyze document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "d8370292-b95c-4d8e-9779-9095a16c2256",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "13718d9238148a37914efe77a62cb5171f7d36eacc9c6126c6729b75adcacde0"
+  },
+  "id": "pKHufPf1MjkucwRj",
+  "tags": []
+}

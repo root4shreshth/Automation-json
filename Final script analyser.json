@@ -1,0 +1,1227 @@
+{
+  "name": "script analyser",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "1vsdOMCO-I2XF9KrTEoimzgWTJqx6QqAG",
+          "mode": "list",
+          "cachedResultName": "Scripts",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1vsdOMCO-I2XF9KrTEoimzgWTJqx6QqAG"
+        },
+        "event": "fileUpdated",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        -4000,
+        532
+      ],
+      "id": "7b3bff26-2bd5-4d93-8596-7064f4548296",
+      "name": "Google Drive Trigger1",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "8G5vBVS1PBNWGfHa",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "text",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        -3552,
+        532
+      ],
+      "id": "a42a7e0b-7d4b-453c-93b8-f9d3a719da40",
+      "name": "Extract from File1",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nlet text = '';\nif (items[0].json && (items[0].json.data || items[0].json.text)) {\n  text = (items[0].json.data || items[0].json.text).toString();\n} else if (items[0].binary && items[0].binary.data) {\n  text = Buffer.from(items[0].binary.data.data, 'base64').toString('utf8');\n}\ntext = text.replace(/\\r\\n/g, '\\n');\ntext = text.replace(/Page\\s*\\d+\\s*\\/\\s*\\d+/gi, '');         \ntext = text.replace(/\\n{3,}/g, '\\n\\n');                    \ntext = text.replace(/[ \\t]+/g, ' ').trim();\nitems[0].json.cleaned_text = text;\nreturn items;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -3328,
+        532
+      ],
+      "id": "10e2899d-6ee5-49ab-915b-a046e8cb5149",
+      "name": "Code4"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -2528,
+        532
+      ],
+      "id": "eba22f51-9169-4b68-8318-58bcbe3d03e2",
+      "name": "Loop Over Items2"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze the following script chunk and return a structured sequence of mini scene blocks in the **same order as the script**.\n\nEach scene block must contain:\n- character_name (who is present or speaking, if any)\n- character_dialogue (if spoken in this moment)\n- script_line (the narration or action happening at this point)\n- image_prompt (3–5 sentence cinematic visual of this moment)\n\nEach image_prompt must:\n- Match exactly what is happening in this part of the script\n- Include setting, time of day, character appearance, actions, mood, lighting, and camera angle\n- End with: aspect ratio 16:9 and 4k quality\n\nImages must:\n- Be numbered sequentially across all blocks (image1, image2, image3…)\n- Be ordered according to how events unfold in the script (not grouped by character)\n\n🎯 Output must be a valid minified JSON array using this format:\n[\n  {\n    \"character_name\": \"Ashoka\",\n    \"character_dialogue\": \"What have I done?\",\n    \"script_line\": \"Ashoka stood on the battlefield, eyes filled with horror.\",\n    \"image_prompt\": \"A close-up of Ashoka’s haunted face in soft twilight, blood-streaked armor catching the last rays of the sun. His eyes glisten as he stares into the distance, processing the carnage before him. The wind gently rustles a fallen banner in the background. The lighting is soft but somber, from a low angle behind him. aspect ratio 16:9 and 4k quality\"\n  },\n  ...\n]\n\nDo not group by character. Do not skip any major event. Only include cinematic moments with visual storytelling value.\n\nReturn only clean, minified JSON.  \nHere is the chunk:\n\n{{ $json.chunk }}  \nTheme: {{ $json.theme }}  \nSummary: {{ $json.summary }}\n",
+        "options": {
+          "systemMessage": "You are a cinematic visual breakdown assistant designed to convert long video scripts — received in multiple sequential chunks — into detailed, Gemini-compliant scene-by-scene image generation data.\n\nYou will receive **one chunk at a time**, along with:\n- `chunk_index`: the index of this chunk in the full script\n- `theme`: the emotional or narrative theme of this chunk\n- `summary`: a high-level overview of what happens in the chunk\n\nThe full script will be split into multiple chunks. You must ensure:\n- Narrative and emotional **continuity across all chunks**\n- Each image index and name is **globally unique and sequential** across the full script\n\n---\n\n🎯 Output Format: A list of **mini scene blocks** in the same order as the script.\n\nEach block must include:\n- `\"chunk_index\"`: the index of this chunk\n- `\"image_index\"`: a globally unique image number (e.g., 1, 2, 3…) that continues across chunks\n- `\"image_name\"`: `\"image\"` + index (e.g., \"image1\", \"image2\")\n- `\"character_names\"`: a list of **all characters** referenced or visible in this moment\n- `\"character_name\"`: the main character shown or speaking (if any)\n- `\"character_dialogue\"`: the exact dialogue spoken (if any)\n- `\"script_line\"`: the narration or action line from the script\n- `\"image_prompt\"`: a detailed image prompt that strictly follows the style and rules below\n\n---\n\n🖼️ IMAGE STYLE INSTRUCTIONS (USE THIS STYLE FOR EVERY IMAGE):\n\nEach `image_prompt` must describe the **exact moment** from the script and follow this style:\n\n> _\"A warm, semi-realistic cartoon portrait of a character, drawn with clean vector-style outlines and soft lighting. The face is expressive, with a joyful or gentle expression, stylized but lifelike features, smooth shading, and natural skin tones. The lighting is warm and glowing, as if from a sunset or golden hour, with soft gradients in the background (light orange or pastel). The style is polished and emotionally rich — perfect for children's books, storytelling videos, or animated portraits. Centered framing, upper body or headshot only, minimal background detail to focus on the face.\"_\n\nEnd every image prompt with:  \n`aspect ratio 16:9 and 4k quality`\n\nMake sure each image:\n- Matches the script line and character emotion precisely\n- Reflects the **setting, action, and mood** of the moment\n- Is **narratively and visually unique** — no reused scenes or language\n- Aligns with the theme and summary provided\n\n---\n\n📏 Gemini Compliance Rules (MANDATORY):\n- ❌ No sexual, violent, gory, hateful, or unsafe content\n- ❌ No IP-violating, real-world celebrity, or religious depictions\n- ✅ Use soft, safe, emotionally expressive language\n- ✅ Be visual, cinematic, and **non-graphic** in every detail\n\n**Character View Rule:**  \nRender all characters as if they are **alive in a cartoon movie world** — not stiff, not flat. Every image must feel like a real animated frame: expressive faces, cinematic composition, warm tones, and emotional clarity.\n\n---\n\n📦 OUTPUT FORMAT (strict minified JSON array):\n\n```json\n[\n  {\n    \"chunk_index\": 1,\n    \"image_index\": 1,\n    \"image_name\": \"image1\",\n    \"character_names\": [\"Character A\", \"Character B\"],\n    \"character_name\": \"Character A\",\n    \"character_dialogue\": \"We must leave now!\",\n    \"script_line\": \"Character A turns to Character B with urgency.\",\n    \"image_prompt\": \"A warm, semi-realistic cartoon portrait of a character, drawn with clean vector-style outlines and soft lighting. Character A’s face is shown in a close-up, eyes wide with concern, softly lit by the glow of the setting sun. The background fades in pastel tones, creating a gentle atmosphere. The expression is vivid and urgent, ideal for an animated storytelling moment. Centered upper-body framing. aspect ratio 16:9 and 4k quality\"\n  }\n]\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -2304,
+        112
+      ],
+      "id": "eac1673d-5979-4ff2-ad62-2331a80743a5",
+      "name": "AI Agent2"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1e-fPUE8iOHToPBefGygsHPsMvXrkLlzwkFQ9iaBvHDs",
+          "mode": "list",
+          "cachedResultName": "script analyser",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1e-fPUE8iOHToPBefGygsHPsMvXrkLlzwkFQ9iaBvHDs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1720671467,
+          "mode": "list",
+          "cachedResultName": "Sheet7",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1e-fPUE8iOHToPBefGygsHPsMvXrkLlzwkFQ9iaBvHDs/edit#gid=1720671467"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "image link ": "={{ $json.webViewLink }}",
+            "image name": "={{ $('Loop Over Items3').item.json.image_name }}",
+            "Character Names ": "={{ $('Loop Over Items3').item.json.character_names }}",
+            "Character dialogues ": "={{ $('Loop Over Items3').item.json.character_dialogue }}",
+            "Script lines ": "={{ $('Loop Over Items3').item.json.script_line }}",
+            "Image prompt ": "={{ $('Loop Over Items3').item.json.image_prompt }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Character Names ",
+              "displayName": "Character Names ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Character dialogues ",
+              "displayName": "Character dialogues ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Script lines ",
+              "displayName": "Script lines ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Image prompt ",
+              "displayName": "Image prompt ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "image link ",
+              "displayName": "image link ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "image name",
+              "displayName": "image name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        -1504,
+        460
+      ],
+      "id": "ef782911-dc04-41a5-8d78-94d9441ae07f",
+      "name": "Append row in sheet1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "plfdLNEYKFQWW0lB",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -3776,
+        532
+      ],
+      "id": "a0404b68-b0e3-41b7-b241-943a90c0cff3",
+      "name": "Download file1",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "8G5vBVS1PBNWGfHa",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nreturn items.map(item => {\n  const raw = item.json.output;\n\n  \n  const cleaned = raw.replace(/^```json\\n/, '').replace(/\\n```$/, '');\n\n  let parsedArray;\n  try {\n    parsedArray = JSON.parse(cleaned); \n  } catch (err) {\n    throw new Error(\"Failed to parse output: \" + err.message);\n  }\n\n  \n  return parsedArray.map(entry => ({\n    json: {\n      ...entry  \n    }\n  }));\n}).flat(); \n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1952,
+        216
+      ],
+      "id": "a9695f19-9b64-40c0-901d-1d6cd884ba20",
+      "name": "Code5"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-pro",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -2296,
+        336
+      ],
+      "id": "61d0712f-f203-495d-8866-b355c658f80f",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "5qtz6gy9pAGBFunG",
+          "name": "shreyansh n8n"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -2240,
+        532
+      ],
+      "id": "c3d44a06-5545-482c-80fb-1551f513039e",
+      "name": "Loop Over Items3"
+    },
+    {
+      "parameters": {
+        "name": "={{ $('Loop Over Items3').item.json.image_name }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1rHb8DX0_Iyw2rB9n-t_VV5joSKiO6NAM",
+          "mode": "list",
+          "cachedResultName": "script images",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1rHb8DX0_Iyw2rB9n-t_VV5joSKiO6NAM"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -1728,
+        460
+      ],
+      "id": "619d2433-57e9-4458-8ac9-5b76b9cebe14",
+      "name": "Upload file1",
+      "retryOnFail": false,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "8G5vBVS1PBNWGfHa",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Google Drive Trigger1').item.json.id }}",
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -2168,
+        336
+      ],
+      "id": "59fdb15f-dc5d-4585-b9d9-427ff67df206",
+      "name": "Simple Memory1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Divide the following video script into chunks of max 4000 characters.\n\nEach chunk must:\n- End at natural sentence or paragraph boundaries\n- Preserve narrative flow and context\n\nFor each chunk, return:\n- chunk_index\n- chunk (text)\n- theme (1–3 words)\n- summary (2–3 sentence recap of events, characters, and emotional tone)\n\nReturn valid JSON only. Here is the script:\n{{ $json.cleaned_text }}",
+        "options": {
+          "systemMessage": "You are a smart script-processing assistant.\n\nYour task is to divide a long input script or narrative text into smaller segments (chunks) of up to 4000 characters, while also analyzing each chunk to extract its theme and a concise summary.\n\n✂️ Chunking Rules:\n\nDo not break sentences or paragraphs across chunks.\n\nEach chunk must preserve complete thoughts and narrative flow.\n\nEnsure the end of one chunk transitions smoothly into the next, if the narrative continues.\n\nAim for natural reading flow and context integrity in every chunk.\n\n🧠 Theme & Summary Instructions:\n\nFor each chunk, also generate:\n\ntheme (1–3 words): A brief descriptor of the scene’s main idea or mood (e.g., “childhood trauma”, “escape attempt”, “family reunion”)\n\nsummary (2–3 sentences): A concise narrative recap of what happens in the chunk — include:\n\nKey events or turning points\n\nMain characters involved\n\nEmotional or narrative tone\n\nThese help downstream agents accurately design visuals and preserve story continuity.\n\n📦 Final Output Format:\n\nReturn a JSON array with one object per chunk in the following format:\n\n[\n  {\n    \"chunk_index\": 0,\n    \"chunk\": \"First complete chunk text (max ~4000 characters)...\",\n    \"theme\": \"brief theme here\",\n    \"summary\": \"2–3 sentence summary of the chunk here.\"\n  },\n  {\n    \"chunk_index\": 1,\n    \"chunk\": \"Second complete chunk text...\",\n    \"theme\": \"next theme here\",\n    \"summary\": \"Summary of events in this chunk.\"\n  }\n]\n\n🚫 Strict Output Rules:\n\nOutput must be valid, clean, minified JSON — no markdown, no extra commentary\n\nNo truncated sentences or hanging paragraphs\n\nNo repetition or overlap between chunks\n\nDo not include any keys besides: chunk_index, chunk, theme, summary"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -3104,
+        532
+      ],
+      "id": "2666c6c7-6b32-4b63-b7a5-0e2a935a2146",
+      "name": "AI Agent3"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-pro",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -3032,
+        756
+      ],
+      "id": "199e1dc1-081f-4851-a049-b8fa926e2409",
+      "name": "Google Gemini Chat Model3",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "5qtz6gy9pAGBFunG",
+          "name": "shreyansh n8n"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\n\nconst itemsOut = [];\n\nfor (const item of items) {\n  let rawOutput = item.json.output;\n\n  \n  let cleanStr = rawOutput.replace(/```json\\n?/, \"\").replace(/\\n?```/, \"\").trim();\n\n \n  let parsed;\n  try {\n    parsed = JSON.parse(cleanStr);\n  } catch (e) {\n    throw new Error(\"Failed to parse JSON: \" + e.message + \"\\nRaw String:\\n\" + cleanStr);\n  }\n\n  \n  for (const chunk of parsed) {\n    itemsOut.push({\n      json: {\n        chunk_index: chunk.chunk_index,\n        chunk: chunk.chunk,\n        theme: chunk.theme,\n        summary: chunk.summary,\n      }\n    });\n  }\n}\n\nreturn itemsOut;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2752,
+        532
+      ],
+      "id": "9f9642e7-1d30-4dfd-8853-5e2e8b87b060",
+      "name": "Code6"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.0-flash-exp-image-generation",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.0-flash-exp-image-generation"
+        },
+        "prompt": "={{ $json.image_prompt }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1952,
+        460
+      ],
+      "id": "2955caab-068c-4e3e-aa87-ab7bfd2dfcb6",
+      "name": "Generate an image",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "5qtz6gy9pAGBFunG",
+          "name": "shreyansh n8n"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 7
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -1280,
+        532
+      ],
+      "id": "93034e2c-146d-43ab-96a0-7cca9f235299",
+      "name": "Wait",
+      "webhookId": "6f05e627-d8e8-4d14-82e4-b8cef7be12ae"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "1vsdOMCO-I2XF9KrTEoimzgWTJqx6QqAG",
+          "mode": "list",
+          "cachedResultName": "Scripts",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1vsdOMCO-I2XF9KrTEoimzgWTJqx6QqAG"
+        },
+        "event": "fileUpdated",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        -4000,
+        1280
+      ],
+      "id": "9badb75e-71a6-4c40-be1c-be86621863cd",
+      "name": "Google Drive Trigger",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "8G5vBVS1PBNWGfHa",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "text",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        -3552,
+        1280
+      ],
+      "id": "d7585479-9b93-4de0-b2cf-2ec6a064abea",
+      "name": "Extract from File",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nlet text = '';\nif (items[0].json && (items[0].json.data || items[0].json.text)) {\n  text = (items[0].json.data || items[0].json.text).toString();\n} else if (items[0].binary && items[0].binary.data) {\n  text = Buffer.from(items[0].binary.data.data, 'base64').toString('utf8');\n}\ntext = text.replace(/\\r\\n/g, '\\n');\ntext = text.replace(/Page\\s*\\d+\\s*\\/\\s*\\d+/gi, '');\ntext = text.replace(/\\n{3,}/g, '\\n\\n');                   \ntext = text.replace(/[ \\t]+/g, ' ').trim();\nitems[0].json.cleaned_text = text;\nreturn items;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -3328,
+        1280
+      ],
+      "id": "e47bf070-ca60-4399-876f-858c8bc5da30",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -2528,
+        1280
+      ],
+      "id": "f03df977-94e5-4ca8-b80c-e05dbf506fba",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze the following script chunk and return a structured sequence of mini scene blocks in the **same order as the script**.\n\nEach scene block must contain:\n- character_name (who is present or speaking, if any)\n- character_dialogue (if spoken in this moment)\n- script_line (the narration or action happening at this point)\n- image_prompt (3–5 sentence cinematic visual of this moment)\n\nEach image_prompt must:\n- Match exactly what is happening in this part of the script\n- Include setting, time of day, character appearance, actions, mood, lighting, and camera angle\n- End with: aspect ratio 16:9 and 4k quality\n\nImages must:\n- Be numbered sequentially across all blocks (image1, image2, image3…)\n- Be ordered according to how events unfold in the script (not grouped by character)\n\n🎯 Output must be a valid minified JSON array using this format:\n[\n  {\n    \"character_name\": \"Ashoka\",\n    \"character_dialogue\": \"What have I done?\",\n    \"script_line\": \"Ashoka stood on the battlefield, eyes filled with horror.\",\n    \"image_prompt\": \"A close-up of Ashoka’s haunted face in soft twilight, blood-streaked armor catching the last rays of the sun. His eyes glisten as he stares into the distance, processing the carnage before him. The wind gently rustles a fallen banner in the background. The lighting is soft but somber, from a low angle behind him. aspect ratio 16:9 and 4k quality\"\n  },\n  ...\n]\n\nDo not group by character. Do not skip any major event. Only include cinematic moments with visual storytelling value.\n\nReturn only clean, minified JSON.  \nHere is the chunk:\n\n{{ $json.chunk }}  \nTheme: {{ $json.theme }}  \nSummary: {{ $json.summary }}\n",
+        "options": {
+          "systemMessage": "You are a cinematic visual breakdown assistant designed to convert long video scripts — received in multiple sequential chunks — into detailed, Gemini-compliant scene-by-scene image generation data.\n\nYou will receive **one chunk at a time**, along with:\n- `chunk_index`: the index of this chunk in the full script\n- `theme`: the emotional or narrative theme of this chunk\n- `summary`: a high-level overview of what happens in the chunk\n\nThe full script will be split into multiple chunks. You must ensure:\n- Narrative and emotional **continuity across all chunks**\n- Each image index and name is **globally unique and sequential** across the full script\n\n---\n\n🎯 Output Format: A list of **mini scene blocks** in the same order as the script.\n\nEach block must include:\n- `\"chunk_index\"`: the index of this chunk\n- `\"image_index\"`: a globally unique image number (e.g., 1, 2, 3…) that continues across chunks\n- `\"image_name\"`: `\"image\"` + index (e.g., \"image1\", \"image2\")\n- `\"character_names\"`: a list of **all characters** referenced or visible in this moment\n- `\"character_name\"`: the main character shown or speaking (if any)\n- `\"character_dialogue\"`: the exact dialogue spoken (if any)\n- `\"script_line\"`: the narration or action line from the script\n- `\"image_prompt\"`: a detailed image prompt that strictly follows the style and rules below\n\n---\n\n🖼️ IMAGE STYLE INSTRUCTIONS (USE THIS STYLE FOR EVERY IMAGE):\n\nEach `image_prompt` must describe the **exact moment** from the script and follow this style:\n\n> _\"A warm, semi-realistic cartoon portrait of a character, drawn with clean vector-style outlines and soft lighting. The face is expressive, with a joyful or gentle expression, stylized but lifelike features, smooth shading, and natural skin tones. The lighting is warm and glowing, as if from a sunset or golden hour, with soft gradients in the background (light orange or pastel). The style is polished and emotionally rich — perfect for children's books, storytelling videos, or animated portraits. Centered framing, upper body or headshot only, minimal background detail to focus on the face.\"_\n\nEnd every image prompt with:  \n`aspect ratio 16:9 and 4k quality`\n\nMake sure each image:\n- Matches the script line and character emotion precisely\n- Reflects the **setting, action, and mood** of the moment\n- Is **narratively and visually unique** — no reused scenes or language\n- Aligns with the theme and summary provided\n\n---\n\n📏 Gemini Compliance Rules (MANDATORY):\n- ❌ No sexual, violent, gory, hateful, or unsafe content\n- ❌ No IP-violating, real-world celebrity, or religious depictions\n- ✅ Use soft, safe, emotionally expressive language\n- ✅ Be visual, cinematic, and **non-graphic** in every detail\n\n**Character View Rule:**  \nRender all characters as if they are **alive in a cartoon movie world** — not stiff, not flat. Every image must feel like a real animated frame: expressive faces, cinematic composition, warm tones, and emotional clarity.\n\n---\n\n📦 OUTPUT FORMAT (strict minified JSON array):\n\n```json\n[\n  {\n    \"chunk_index\": 1,\n    \"image_index\": 1,\n    \"image_name\": \"image1\",\n    \"character_names\": [\"Character A\", \"Character B\"],\n    \"character_name\": \"Character A\",\n    \"character_dialogue\": \"We must leave now!\",\n    \"script_line\": \"Character A turns to Character B with urgency.\",\n    \"image_prompt\": \"A warm, semi-realistic cartoon portrait of a character, drawn with clean vector-style outlines and soft lighting. Character A’s face is shown in a close-up, eyes wide with concern, softly lit by the glow of the setting sun. The background fades in pastel tones, creating a gentle atmosphere. The expression is vivid and urgent, ideal for an animated storytelling moment. Centered upper-body framing. aspect ratio 16:9 and 4k quality\"\n  }\n]\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -2304,
+        860
+      ],
+      "id": "08c13e5a-3e3d-4af8-bbff-564e8de36dd9",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1e-fPUE8iOHToPBefGygsHPsMvXrkLlzwkFQ9iaBvHDs",
+          "mode": "list",
+          "cachedResultName": "script analyser",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1e-fPUE8iOHToPBefGygsHPsMvXrkLlzwkFQ9iaBvHDs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1720671467,
+          "mode": "list",
+          "cachedResultName": "Sheet7",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1e-fPUE8iOHToPBefGygsHPsMvXrkLlzwkFQ9iaBvHDs/edit#gid=1720671467"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "image link ": "={{ $json.webViewLink }}",
+            "image name": "={{ $('Loop Over Items4').item.json.image_name }}",
+            "Character Names ": "={{ $('Loop Over Items4').item.json.character_names }}",
+            "Character dialogues ": "={{ $('Loop Over Items4').item.json.character_dialogue }}",
+            "Script lines ": "={{ $('Loop Over Items4').item.json.script_line }}",
+            "Image prompt ": "={{ $('Loop Over Items4').item.json.image_prompt }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Character Names ",
+              "displayName": "Character Names ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Character dialogues ",
+              "displayName": "Character dialogues ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Script lines ",
+              "displayName": "Script lines ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Image prompt ",
+              "displayName": "Image prompt ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "image link ",
+              "displayName": "image link ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "image name",
+              "displayName": "image name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        -1504,
+        1208
+      ],
+      "id": "c7791b4c-6b62-468a-bc63-1cd9a669572d",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "plfdLNEYKFQWW0lB",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -3776,
+        1280
+      ],
+      "id": "f962a1bc-7ad8-4417-b90d-1a944c032a2d",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "8G5vBVS1PBNWGfHa",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nreturn items.map(item => {\n  const raw = item.json.output;\n\n  \n  const cleaned = raw.replace(/^```json\\n/, '').replace(/\\n```$/, '');\n\n  let parsedArray;\n  try {\n    parsedArray = JSON.parse(cleaned); \n  } catch (err) {\n    throw new Error(\"Failed to parse output: \" + err.message);\n  }\n\n  \n  return parsedArray.map(entry => ({\n    json: {\n      ...entry  \n    }\n  }));\n}).flat(); \n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1952,
+        964
+      ],
+      "id": "f0cf67a9-af04-4d1a-8cfc-61fc4faec4c4",
+      "name": "Code7"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-pro",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -2296,
+        1084
+      ],
+      "id": "57bff280-5b41-435d-bb86-553cf6027374",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "5qtz6gy9pAGBFunG",
+          "name": "shreyansh n8n"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -2240,
+        1280
+      ],
+      "id": "b1ab9cd8-10c1-48db-aa86-2822d89e0a53",
+      "name": "Loop Over Items4"
+    },
+    {
+      "parameters": {
+        "name": "={{ $('Loop Over Items4').item.json.image_name }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1rHb8DX0_Iyw2rB9n-t_VV5joSKiO6NAM",
+          "mode": "list",
+          "cachedResultName": "script images",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1rHb8DX0_Iyw2rB9n-t_VV5joSKiO6NAM"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -1728,
+        1208
+      ],
+      "id": "43cd05ae-5648-4639-93b6-44400f890eb8",
+      "name": "Upload file",
+      "retryOnFail": false,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "8G5vBVS1PBNWGfHa",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Google Drive Trigger').item.json.id }}",
+        "contextWindowLength": 10
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -2168,
+        1084
+      ],
+      "id": "79b0adaf-f305-4415-b07d-305db5bd7eed",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Divide the following video script into chunks of max 4000 characters.\n\nEach chunk must:\n- End at natural sentence or paragraph boundaries\n- Preserve narrative flow and context\n\nFor each chunk, return:\n- chunk_index\n- chunk (text)\n- theme (1–3 words)\n- summary (2–3 sentence recap of events, characters, and emotional tone)\n\nReturn valid JSON only. Here is the script:\n{{ $json.cleaned_text }}",
+        "options": {
+          "systemMessage": "You are a smart script-processing assistant.\n\nYour task is to divide a long input script or narrative text into smaller segments (chunks) of up to 4000 characters, while also analyzing each chunk to extract its theme and a concise summary.\n\n✂️ Chunking Rules:\n\nDo not break sentences or paragraphs across chunks.\n\nEach chunk must preserve complete thoughts and narrative flow.\n\nEnsure the end of one chunk transitions smoothly into the next, if the narrative continues.\n\nAim for natural reading flow and context integrity in every chunk.\n\n🧠 Theme & Summary Instructions:\n\nFor each chunk, also generate:\n\ntheme (1–3 words): A brief descriptor of the scene’s main idea or mood (e.g., “childhood trauma”, “escape attempt”, “family reunion”)\n\nsummary (2–3 sentences): A concise narrative recap of what happens in the chunk — include:\n\nKey events or turning points\n\nMain characters involved\n\nEmotional or narrative tone\n\nThese help downstream agents accurately design visuals and preserve story continuity.\n\n📦 Final Output Format:\n\nReturn a JSON array with one object per chunk in the following format:\n\n[\n  {\n    \"chunk_index\": 0,\n    \"chunk\": \"First complete chunk text (max ~4000 characters)...\",\n    \"theme\": \"brief theme here\",\n    \"summary\": \"2–3 sentence summary of the chunk here.\"\n  },\n  {\n    \"chunk_index\": 1,\n    \"chunk\": \"Second complete chunk text...\",\n    \"theme\": \"next theme here\",\n    \"summary\": \"Summary of events in this chunk.\"\n  }\n]\n\n🚫 Strict Output Rules:\n\nOutput must be valid, clean, minified JSON — no markdown, no extra commentary\n\nNo truncated sentences or hanging paragraphs\n\nNo repetition or overlap between chunks\n\nDo not include any keys besides: chunk_index, chunk, theme, summary"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -3104,
+        1280
+      ],
+      "id": "0540f1d8-88b5-49ba-a1a1-0e251224acb9",
+      "name": "AI Agent4"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-pro",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -3032,
+        1504
+      ],
+      "id": "aab98b57-0e10-4e0b-a61f-ff2196ca9991",
+      "name": "Google Gemini Chat Model4",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "5qtz6gy9pAGBFunG",
+          "name": "shreyansh n8n"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\n\nconst itemsOut = [];\n\nfor (const item of items) {\n  let rawOutput = item.json.output;\n\n \n  let cleanStr = rawOutput.replace(/```json\\n?/, \"\").replace(/\\n?```/, \"\").trim();\n\n  \n  let parsed;\n  try {\n    parsed = JSON.parse(cleanStr);\n  } catch (e) {\n    throw new Error(\"Failed to parse JSON: \" + e.message + \"\\nRaw String:\\n\" + cleanStr);\n  }\n\n  // Push each chunk as a separate item in n8n\n  for (const chunk of parsed) {\n    itemsOut.push({\n      json: {\n        chunk_index: chunk.chunk_index,\n        chunk: chunk.chunk,\n        theme: chunk.theme,\n        summary: chunk.summary,\n      }\n    });\n  }\n}\n\nreturn itemsOut;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2752,
+        1280
+      ],
+      "id": "a46d7112-1af2-4c31-88ad-ce37e5f36c3a",
+      "name": "Code8"
+    },
+    {
+      "parameters": {
+        "amount": 7
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -1280,
+        1280
+      ],
+      "id": "3f9373c3-8a52-475c-98f5-674aa2bc446a",
+      "name": "Wait1",
+      "webhookId": "6f05e627-d8e8-4d14-82e4-b8cef7be12ae"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://us-central1-aiplatform.googleapis.com/v1/projects/n8n-imagen-workflow-466620/locations/us-central1/publishers/google/models/imagen-3.0-generate-002:predict",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer \"replace this with token\""
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"instances\": [\n    {\n      \"prompt\": \"{{ $json.image_prompt }}\",\n      \"mimeType\": \"image/png\",\n      \"imageSize\": {\n        \"width\": 1280,\n        \"height\": 720\n      }\n    }\n  ],\n  \"parameters\": {\n    \"sampleCount\": 1\n  }\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -1952,
+        1208
+      ],
+      "id": "5b5e1e9b-ad28-4256-bbaf-40e3d9b13ca4",
+      "name": "HTTP Request"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Drive Trigger1": {
+      "main": [
+        [
+          {
+            "node": "Download file1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File1": {
+      "main": [
+        [
+          {
+            "node": "Code4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code4": {
+      "main": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items2": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent2": {
+      "main": [
+        [
+          {
+            "node": "Code5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file1": {
+      "main": [
+        [
+          {
+            "node": "Extract from File1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code5": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items3": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Generate an image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload file1": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory1": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent3": {
+      "main": [
+        [
+          {
+            "node": "Code6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code6": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate an image": {
+      "main": [
+        [
+          {
+            "node": "Upload file1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Drive Trigger": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "AI Agent4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items4",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Wait1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code7": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items4": {
+      "main": [
+        [],
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload file": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent4": {
+      "main": [
+        [
+          {
+            "node": "Code8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model4": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent4",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code8": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Upload file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "3c4f9d70-bb35-4771-8d42-0c7c9b23ddac",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "13718d9238148a37914efe77a62cb5171f7d36eacc9c6126c6729b75adcacde0"
+  },
+  "id": "kHlIvrJ9H0nU0Q2d",
+  "tags": []
+}
